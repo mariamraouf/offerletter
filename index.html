@@ -1,1 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Offer Letter Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #f0f2f5; color: #212121; min-height: 100vh; }
 
+  .app-header { background: linear-gradient(135deg, #1a237e 0%, #3949ab 100%); color: white; padding: 20px 32px; display: flex; align-items: center; gap: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+  .app-header h1 { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
+  .app-header span { font-size: 13px; opacity: 0.8; }
+  .last-updated { margin-left: auto; font-size: 11px; opacity: 0.7; }
+
+  .container { display: flex; gap: 24px; padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .sidebar { width: 340px; flex-shrink: 0; }
+  .main { flex: 1; min-width: 0; }
+
+  .employee-list { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); overflow: hidden; }
+  .employee-list h2 { padding: 16px 20px; font-size: 15px; color: #3949ab; border-bottom: 1px solid #e0e0e0; background: #fafafa; }
+  .emp-card { padding: 14px 20px; cursor: pointer; border-bottom: 1px solid #f0f0f0; transition: all 0.15s; display: flex; align-items: center; gap: 12px; }
+  .emp-card:hover { background: #e8eaf6; }
+  .emp-card.active { background: #c5cae9; border-left: 4px solid #1a237e; }
+  .emp-avatar { width: 40px; height: 40px; border-radius: 50%; background: #3949ab; color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; flex-shrink: 0; }
+  .emp-info { min-width: 0; }
+  .emp-name { font-weight: 600; font-size: 14px; color: #212121; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .emp-role { font-size: 12px; color: #616161; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .emp-badge { font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600; margin-left: auto; flex-shrink: 0; }
+  .badge-fulltime { background: #e3f2fd; color: #1565c0; }
+  .badge-parttime { background: #e8f5e9; color: #2e7d32; }
+  .badge-freelancer { background: #fff8e1; color: #f57f17; }
+
+  .preview-panel { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); overflow: hidden; }
+  .preview-header { padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e0e0e0; background: #fafafa; }
+  .preview-header h2 { font-size: 15px; color: #3949ab; }
+  .btn-download { background: linear-gradient(135deg, #1a237e, #3949ab); color: white; border: none; padding: 10px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .btn-download:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(26,35,126,0.3); }
+  .btn-download:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .letter-preview { padding: 40px; max-width: 800px; margin: 0 auto; }
+  .letter-preview .divider { height: 2px; background: #1a237e; margin-bottom: 20px; }
+  .letter-preview .divider-light { height: 1px; background: #e0e0e0; margin-bottom: 12px; }
+  .letter-preview .date { font-size: 12px; color: #616161; margin-bottom: 24px; }
+  .letter-preview .recipient { font-size: 13px; color: #212121; line-height: 1.6; margin-bottom: 16px; }
+  .letter-preview .title { font-size: 20px; font-weight: 700; color: #1a237e; text-align: center; margin: 20px 0; }
+  .letter-preview .body { font-size: 13px; color: #212121; line-height: 1.7; margin-bottom: 12px; }
+  .letter-preview .section-header { font-size: 14px; font-weight: 700; color: #3949ab; margin: 20px 0 10px; }
+  .detail-table { width: 100%; margin-bottom: 12px; }
+  .detail-table td { padding: 6px 0; font-size: 13px; vertical-align: top; }
+  .detail-table td:first-child { font-weight: 700; color: #616161; width: 160px; }
+  .detail-table td:last-child { color: #212121; }
+  .signature-area { margin-top: 30px; }
+  .signature-line { width: 200px; border-bottom: 1px solid #212121; margin: 30px 0 4px; }
+  .sig-label { font-size: 11px; color: #616161; font-weight: 700; }
+  .footer { margin-top: 30px; padding-top: 12px; border-top: 2px solid #1a237e; }
+
+  .empty-state { text-align: center; padding: 80px 40px; color: #9e9e9e; }
+  .empty-state svg { width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.4; }
+  .empty-state p { font-size: 15px; }
+  .empty-state .sub { font-size: 12px; margin-top: 8px; }
+
+  @media (max-width: 900px) {
+    .container { flex-direction: column; padding: 16px; }
+    .sidebar { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div>
+    <h1>Offer Letter Generator</h1>
+    <span>Employee Offer Letters</span>
+  </div>
+  <div class="last-updated" id="lastUpdated"></div>
+</div>
+
+<div class="container">
+  <div class="sidebar">
+    <div class="employee-list">
+      <h2 id="listHeader">Employees</h2>
+      <div id="empList"></div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="preview-panel">
+      <div class="preview-header">
+        <h2>Offer Letter Preview</h2>
+        <button class="btn-download" id="btnDownload" disabled onclick="downloadPDF()">Download PDF</button>
+      </div>
+      <div id="previewArea">
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <p>Select an employee to preview their offer letter</p>
+          <p class="sub">Employee list is auto-updated when new forms are submitted</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*__EMPLOYEE_DATA_START__*/
+const employees = [{"name":"John Doe","displayName":"John Doe","email":"johndoe@email.com","jobTitle":"UI/UX Designer","hourlyRate":"25.00","address":"123 Main Street, New York, NY 10001","startDate":1740787200000,"empType":0},{"name":"Sarah Williams","displayName":"Sarah Williams","email":"sarah.williams@email.com","jobTitle":"Marketing Coordinator","hourlyRate":"18.50","address":"456 Oak Avenue, Austin, TX 73301","startDate":1748563200000,"empType":2}];
+/*__EMPLOYEE_DATA_END__*/
+
+/*__LAST_UPDATED_START__*/
+const lastUpdated = "March 2, 2026 at 7:30 PM";
+/*__LAST_UPDATED_END__*/
+
+const empTypeLabels = ["Full-time", "Part-time", "Freelancer"];
+const empTypeBadge = ["badge-fulltime", "badge-parttime", "badge-freelancer"];
+let selectedIdx = -1;
+
+function getInitials(name) {
+  return name.split(" ").map(w => w[0]).join("").substring(0, 2).toUpperCase();
+}
+
+function formatDate(ts) {
+  const d = new Date(ts);
+  return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+}
+
+function todayFormatted() {
+  return new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+}
+
+function init() {
+  document.getElementById("listHeader").textContent = `Employees (${employees.length})`;
+  if (lastUpdated) {
+    document.getElementById("lastUpdated").textContent = `Last synced: ${lastUpdated}`;
+  }
+  if (employees.length === 0) {
+    document.getElementById("empList").innerHTML = '<div style="padding:24px;text-align:center;color:#9e9e9e;font-size:13px;">No employees yet. Data will appear after the next sync.</div>';
+    return;
+  }
+  renderList();
+}
+
+function renderList() {
+  const list = document.getElementById("empList");
+  list.innerHTML = employees.map((e, i) => `
+    <div class="emp-card ${i === selectedIdx ? 'active' : ''}" onclick="selectEmployee(${i})">
+      <div class="emp-avatar">${getInitials(e.displayName)}</div>
+      <div class="emp-info">
+        <div class="emp-name">${e.displayName}</div>
+        <div class="emp-role">${e.jobTitle}</div>
+      </div>
+      <span class="emp-badge ${empTypeBadge[e.empType]}">${empTypeLabels[e.empType]}</span>
+    </div>
+  `).join("");
+}
+
+function selectEmployee(idx) {
+  selectedIdx = idx;
+  renderList();
+  renderPreview(employees[idx]);
+  document.getElementById("btnDownload").disabled = false;
+}
+
+function renderPreview(e) {
+  document.getElementById("previewArea").innerHTML = `
+    <div class="letter-preview">
+      <div class="divider"></div>
+      <div class="date">${todayFormatted()}</div>
+      <div class="recipient">
+        ${e.name}<br>
+        ${e.address}<br>
+        ${e.email}
+      </div>
+      <div class="title">OFFER OF EMPLOYMENT</div>
+
+      <div class="body">Dear <strong>${e.name}</strong>,</div>
+      <div class="body">We are pleased to extend this formal offer of employment to you for the position of <strong>${e.jobTitle}</strong>. After careful consideration of your qualifications, professional background, and the skills you demonstrated throughout our interview process, we are confident that you will be an outstanding addition to our team. We believe your expertise and dedication will contribute significantly to the continued growth and success of our organization.</div>
+
+      <div class="section-header">Employment Details</div>
+      <div class="divider-light"></div>
+      <table class="detail-table">
+        <tr><td>Position:</td><td>${e.jobTitle}</td></tr>
+        <tr><td>Employment Type:</td><td>${empTypeLabels[e.empType]}</td></tr>
+        <tr><td>Hourly Rate:</td><td>$${parseFloat(e.hourlyRate).toFixed(2)} USD</td></tr>
+        <tr><td>Start Date:</td><td>${formatDate(e.startDate)}</td></tr>
+      </table>
+      <div class="body">Your compensation will be paid on a bi-weekly basis via direct deposit or the agreed-upon payment method. Payment schedules may be adjusted in accordance with company policies and applicable regulations. Any overtime, bonuses, or additional compensation will be communicated separately and will be subject to the terms outlined in your employment agreement.</div>
+
+      <div class="section-header">Scope of Work &amp; Responsibilities</div>
+      <div class="divider-light"></div>
+      <div class="body">In your role as <strong>${e.jobTitle}</strong>, you will be expected to perform duties and responsibilities as outlined in the job description provided during the recruitment process. Your responsibilities may evolve over time based on organizational needs, project requirements, and your professional development within the company. You will report to your designated supervisor or department head, and you are expected to collaborate effectively with cross-functional teams to achieve shared objectives.</div>
+      <div class="body">You will be expected to maintain a high standard of professional conduct, meet deadlines consistently, communicate proactively with team members and stakeholders, and contribute to a positive and productive work environment. Additional responsibilities may be assigned from time to time as deemed appropriate by management.</div>
+
+      <div class="section-header">Work Schedule &amp; Location</div>
+      <div class="divider-light"></div>
+      <div class="body">Your work schedule and location will be determined based on the nature of your role, team requirements, and company policies in effect at the time of your employment. Any remote work arrangements, flexible scheduling, or travel requirements will be discussed and agreed upon with your supervisor. You are expected to be available during core business hours and to attend all required meetings, training sessions, and company events as communicated by your team lead or management.</div>
+
+      <div class="section-header">Confidentiality &amp; Intellectual Property</div>
+      <div class="divider-light"></div>
+      <div class="body">As a condition of your employment, you will be required to execute a Confidentiality and Non-Disclosure Agreement (NDA) prior to or on your first day of work. This agreement will outline your obligations regarding the protection of proprietary information, trade secrets, client data, business strategies, and any other confidential materials you may have access to during the course of your employment.</div>
+      <div class="body">All work product, inventions, designs, code, documentation, and other materials created by you during the course of your employment shall be considered the exclusive intellectual property of the company. You agree to assign all rights, title, and interest in such materials to the company and to cooperate in securing any patents, copyrights, or other protections as may be necessary.</div>
+
+      <div class="section-header">Terms &amp; Conditions</div>
+      <div class="divider-light"></div>
+      <div class="body">This offer is contingent upon satisfactory completion of any required background checks, reference verifications, and confirmation of your eligibility to work in the applicable jurisdiction. You may be required to provide documentation verifying your identity and work authorization in compliance with applicable laws and regulations.</div>
+      <div class="body">Your employment will be governed by the terms and conditions outlined in the comprehensive employment agreement, which will be provided to you upon acceptance of this offer. The employment agreement will contain detailed provisions regarding your rights and obligations, including but not limited to compensation structure, benefits eligibility, performance evaluation criteria, disciplinary procedures, and termination conditions.</div>
+      <div class="body">As part of your role, you will be expected to comply with all company policies, procedures, codes of conduct, and applicable local, state, and federal laws. Failure to adhere to these policies may result in disciplinary action, up to and including termination of employment. The company reserves the right to modify its policies and procedures from time to time, and you will be notified of any material changes that affect your employment.</div>
+
+      <div class="section-header">Probationary Period</div>
+      <div class="divider-light"></div>
+      <div class="body">Your employment will be subject to a probationary period as defined in the employment agreement. During this period, your performance, conduct, and overall fit within the team will be evaluated. Successful completion of the probationary period is a condition of continued employment. During the probationary period, either party may terminate the employment relationship with or without cause, subject to the notice requirements outlined in your employment agreement.</div>
+
+      <div class="section-header">Termination</div>
+      <div class="divider-light"></div>
+      <div class="body">Either party may terminate this employment relationship at any time, subject to the notice period and conditions specified in the employment agreement. Upon termination, you will be required to return all company property, including but not limited to equipment, documents, access credentials, and any confidential materials in your possession. Your obligations under the confidentiality and non-disclosure agreement shall survive the termination of your employment.</div>
+
+      <div class="section-header">Acceptance</div>
+      <div class="divider-light"></div>
+      <div class="body">To formally accept this offer of employment, please sign and return this letter by the date indicated below. By signing this letter, you acknowledge that you have read, understood, and agreed to the terms and conditions outlined herein. If you have any questions, concerns, or require clarification regarding any aspect of this offer, please do not hesitate to reach out to us prior to signing.</div>
+      <div class="body">We are excited about the prospect of having you join our team and look forward to a mutually rewarding professional relationship. We are confident that your contributions will be invaluable to our ongoing projects and long-term success.</div>
+
+      <div class="signature-area">
+        <div class="body" style="margin-top:24px;">Sincerely,</div>
+        <div class="signature-line"></div>
+        <div class="sig-label">Authorized Signatory &amp; Date</div>
+        <div class="signature-line" style="margin-top:30px;"></div>
+        <div class="sig-label">Employee Signature &amp; Date</div>
+        <div class="signature-line" style="margin-top:30px;"></div>
+        <div class="sig-label">Employee Printed Name</div>
+      </div>
+      <div class="footer"></div>
+    </div>
+  `;
+}
+
+function downloadPDF() {
+  if (selectedIdx < 0) return;
+  const e = employees[selectedIdx];
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "pt", format: "letter" });
+
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const marginL = 54;
+  const marginR = 54;
+  const contentW = pageW - marginL - marginR;
+  const bottomMargin = 60;
+  let y = 42;
+
+  const blue = [26, 35, 126];
+  const accent = [57, 73, 171];
+  const dark = [33, 33, 33];
+  const gray = [97, 97, 97];
+  const lightGray = [224, 224, 224];
+
+  function checkPage(needed) {
+    if (y + needed > pageH - bottomMargin) {
+      doc.addPage();
+      y = 42;
+    }
+  }
+
+  function addSection(title) {
+    checkPage(40);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(...accent);
+    doc.text(title, marginL, y);
+    y += 12;
+    doc.setDrawColor(...lightGray);
+    doc.setLineWidth(0.5);
+    doc.line(marginL, y, pageW - marginR, y);
+    y += 14;
+  }
+
+  function addParagraph(text) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(11);
+    doc.setTextColor(...dark);
+    const lines = doc.splitTextToSize(text, contentW);
+    checkPage(lines.length * 15);
+    doc.text(lines, marginL, y);
+    y += lines.length * 15 + 8;
+  }
+
+  // Top line
+  doc.setDrawColor(...blue);
+  doc.setLineWidth(2);
+  doc.line(marginL, y, pageW - marginR, y);
+  y += 20;
+
+  // Date
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(...gray);
+  doc.text(todayFormatted(), marginL, y);
+  y += 24;
+
+  // Recipient
+  doc.setFontSize(11);
+  doc.setTextColor(...dark);
+  doc.text(e.name, marginL, y); y += 16;
+  if (e.address) {
+    const addrLines = doc.splitTextToSize(e.address, contentW);
+    doc.text(addrLines, marginL, y);
+    y += addrLines.length * 16;
+  }
+  if (e.email) { doc.text(e.email, marginL, y); y += 16; }
+  y += 12;
+
+  // Title
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.setTextColor(...blue);
+  doc.text("OFFER OF EMPLOYMENT", pageW / 2, y, { align: "center" });
+  y += 28;
+
+  // Dear
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
+  doc.setTextColor(...dark);
+  doc.text("Dear ", marginL, y);
+  const dearW = doc.getTextWidth("Dear ");
+  doc.setFont("helvetica", "bold");
+  doc.text(e.name + ",", marginL + dearW, y);
+  y += 20;
+
+  addParagraph(`We are pleased to extend this formal offer of employment to you for the position of ${e.jobTitle}. After careful consideration of your qualifications, professional background, and the skills you demonstrated throughout our interview process, we are confident that you will be an outstanding addition to our team. We believe your expertise and dedication will contribute significantly to the continued growth and success of our organization.`);
+
+  // Employment Details
+  addSection("Employment Details");
+  const details = [
+    ["Position:", e.jobTitle],
+    ["Employment Type:", empTypeLabels[e.empType]],
+    ["Hourly Rate:", `$${parseFloat(e.hourlyRate).toFixed(2)} USD`],
+    ["Start Date:", formatDate(e.startDate)]
+  ];
+  details.forEach(([label, val]) => {
+    checkPage(20);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(...gray);
+    doc.text(label, marginL, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...dark);
+    doc.text(val, marginL + 130, y, { maxWidth: contentW - 130 });
+    y += 18;
+  });
+  y += 6;
+  addParagraph("Your compensation will be paid on a bi-weekly basis via direct deposit or the agreed-upon payment method. Payment schedules may be adjusted in accordance with company policies and applicable regulations. Any overtime, bonuses, or additional compensation will be communicated separately and will be subject to the terms outlined in your employment agreement.");
+
+  // Scope of Work
+  addSection("Scope of Work & Responsibilities");
+  addParagraph(`In your role as ${e.jobTitle}, you will be expected to perform duties and responsibilities as outlined in the job description provided during the recruitment process. Your responsibilities may evolve over time based on organizational needs, project requirements, and your professional development within the company. You will report to your designated supervisor or department head, and you are expected to collaborate effectively with cross-functional teams to achieve shared objectives.`);
+  addParagraph("You will be expected to maintain a high standard of professional conduct, meet deadlines consistently, communicate proactively with team members and stakeholders, and contribute to a positive and productive work environment. Additional responsibilities may be assigned from time to time as deemed appropriate by management.");
+
+  // Work Schedule
+  addSection("Work Schedule & Location");
+  addParagraph("Your work schedule and location will be determined based on the nature of your role, team requirements, and company policies in effect at the time of your employment. Any remote work arrangements, flexible scheduling, or travel requirements will be discussed and agreed upon with your supervisor. You are expected to be available during core business hours and to attend all required meetings, training sessions, and company events as communicated by your team lead or management.");
+
+  // Confidentiality
+  addSection("Confidentiality & Intellectual Property");
+  addParagraph("As a condition of your employment, you will be required to execute a Confidentiality and Non-Disclosure Agreement (NDA) prior to or on your first day of work. This agreement will outline your obligations regarding the protection of proprietary information, trade secrets, client data, business strategies, and any other confidential materials you may have access to during the course of your employment.");
+  addParagraph("All work product, inventions, designs, code, documentation, and other materials created by you during the course of your employment shall be considered the exclusive intellectual property of the company. You agree to assign all rights, title, and interest in such materials to the company and to cooperate in securing any patents, copyrights, or other protections as may be necessary.");
+
+  // Terms
+  addSection("Terms & Conditions");
+  addParagraph("This offer is contingent upon satisfactory completion of any required background checks, reference verifications, and confirmation of your eligibility to work in the applicable jurisdiction. You may be required to provide documentation verifying your identity and work authorization in compliance with applicable laws and regulations.");
+  addParagraph("Your employment will be governed by the terms and conditions outlined in the comprehensive employment agreement, which will be provided to you upon acceptance of this offer. The employment agreement will contain detailed provisions regarding your rights and obligations, including but not limited to compensation structure, benefits eligibility, performance evaluation criteria, disciplinary procedures, and termination conditions.");
+  addParagraph("As part of your role, you will be expected to comply with all company policies, procedures, codes of conduct, and applicable local, state, and federal laws. Failure to adhere to these policies may result in disciplinary action, up to and including termination of employment. The company reserves the right to modify its policies and procedures from time to time, and you will be notified of any material changes that affect your employment.");
+
+  // Probation
+  addSection("Probationary Period");
+  addParagraph("Your employment will be subject to a probationary period as defined in the employment agreement. During this period, your performance, conduct, and overall fit within the team will be evaluated. Successful completion of the probationary period is a condition of continued employment. During the probationary period, either party may terminate the employment relationship with or without cause, subject to the notice requirements outlined in your employment agreement.");
+
+  // Termination
+  addSection("Termination");
+  addParagraph("Either party may terminate this employment relationship at any time, subject to the notice period and conditions specified in the employment agreement. Upon termination, you will be required to return all company property, including but not limited to equipment, documents, access credentials, and any confidential materials in your possession. Your obligations under the confidentiality and non-disclosure agreement shall survive the termination of your employment.");
+
+  // Acceptance
+  addSection("Acceptance");
+  addParagraph("To formally accept this offer of employment, please sign and return this letter by the date indicated below. By signing this letter, you acknowledge that you have read, understood, and agreed to the terms and conditions outlined herein. If you have any questions, concerns, or require clarification regarding any aspect of this offer, please do not hesitate to reach out to us prior to signing.");
+  addParagraph("We are excited about the prospect of having you join our team and look forward to a mutually rewarding professional relationship. We are confident that your contributions will be invaluable to our ongoing projects and long-term success.");
+
+  // Sincerely
+  checkPage(120);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
+  doc.setTextColor(...dark);
+  doc.text("Sincerely,", marginL, y);
+  y += 10;
+
+  // Authorized Signatory line
+  doc.setDrawColor(...dark);
+  doc.setLineWidth(0.5);
+  doc.line(marginL, y + 30, marginL + 200, y + 30);
+  y += 42;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(...gray);
+  doc.text("Authorized Signatory & Date", marginL, y);
+  y += 20;
+
+  // Employee Signature line
+  checkPage(60);
+  doc.setDrawColor(...dark);
+  doc.setLineWidth(0.5);
+  doc.line(marginL, y + 30, marginL + 200, y + 30);
+  y += 42;
+  doc.text("Employee Signature & Date", marginL, y);
+  y += 20;
+
+  // Employee Printed Name line
+  checkPage(60);
+  doc.setDrawColor(...dark);
+  doc.setLineWidth(0.5);
+  doc.line(marginL, y + 30, marginL + 200, y + 30);
+  y += 42;
+  doc.text("Employee Printed Name", marginL, y);
+
+  const safeName = e.name.replace(/\s+/g, "_");
+  doc.save(`Offer_Letter_${safeName}.pdf`);
+}
+
+init();
+</script>
+</body>
+</html>
